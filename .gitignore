@@ -1,0 +1,19 @@
+# Build outputs
+bin/
+obj/
+out/
+
+# Local generated outputs & calibration
+sample_output/
+calibration.json
+
+# IDE / OS files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.DS_Store
+Thumbs.db

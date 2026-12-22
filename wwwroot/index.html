@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cutout3D — Exact 2D A4 + 3D Print Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">◆</span>
+      <div>
+        <h1>Cutout3D</h1>
+        <span class="subtitle">Exact-Scale A4 Laser + Bambu 3D Cutout Studio</span>
+      </div>
+    </div>
+    <div class="export-bar">
+      <button id="btnExportPdf" class="btn btn-secondary" disabled title="Download exact-scale calibrated A4 PDF">
+        📄 A4 Print PDF
+      </button>
+      <button id="btnExportStls" class="btn btn-secondary" disabled title="Download individual STLs + combined plate ZIP">
+        📦 STLs (ZIP)
+      </button>
+      <button id="btnExport3mf" class="btn btn-primary" disabled title="Download Bambu Studio 3MF with all cutouts">
+        🧊 Bambu 3MF
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left / Center: Interactive A4 Canvas -->
+    <section class="canvas-pane">
+      <div id="dropZone" class="drop-zone">
+        <div class="drop-content">
+          <div class="drop-icon">🖼️</div>
+          <h2>Drop your cutout sheet image here</h2>
+          <p>PNG, JPG, or WebP with dotted cutout outlines or white/transparent background</p>
+          <div class="btn-row" style="justify-content:center;">
+            <label class="btn btn-primary upload-btn">
+              Choose Image
+              <input type="file" id="fileInput" accept="image/*" hidden />
+            </label>
+            <button type="button" id="btnLoadExample" class="btn btn-secondary">
+              🎄 Try Example Sheet
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="canvasWrap" class="canvas-wrap hidden">
+        <div class="canvas-toolbar">
+          <span id="statusText" class="status-pill">No image loaded</span>
+          <div class="toolbar-right">
+            <span id="zoomReadout" class="zoom-readout">100%</span>
+            <button type="button" id="btnZoomReset" class="btn btn-small btn-secondary" title="Reset view zoom to 100%">100%</button>
+            <label class="inline-check" title="Show gray checkerboard outside detected cutouts">
+              <input type="checkbox" id="chkMaskBg" checked /> Transparency Grid
+            </label>
+            <label class="inline-check">
+              <input type="checkbox" id="chkShowContours" checked /> Outlines
+            </label>
+            <label class="inline-check">
+              <input type="checkbox" id="chkShowMargin" checked /> Glue Margin
+            </label>
+            <label class="btn btn-small btn-secondary">
+              Replace Image
+              <input type="file" id="fileInputReplace" accept="image/*" hidden />
+            </label>
+          </div>
+        </div>
+        <div class="canvas-stage">
+          <canvas id="previewCanvas"></canvas>
+        </div>
+        <div class="canvas-hint">
+          💡 <strong>Scroll</strong> to zoom • <strong>Right/Middle-drag</strong> to pan • Click a cutout to select • Drag blue eyelets to move.
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Controls Sidebar -->
+    <aside class="sidebar">
+      <nav class="tabs">
+        <button class="tab active" data-tab="detect">1. Detect</button>
+        <button class="tab" data-tab="3d">2. 3D &amp; Eyelets</button>
+        <button class="tab" data-tab="calibration">3. Calibration</button>
+      </nav>
+
+      <!-- TAB 1: DETECT -->
+      <div id="tab-detect" class="tab-panel active">
+        <div class="card">
+          <h3>Output Scale (2D &amp; 3D Locked)</h3>
+          <div class="field">
+            <label>Print Scale (%) <span id="valScalePercent">100%</span></label>
+            <div class="slider-num-row">
+              <input type="range" id="scaleSlider" min="15" max="200" step="1" value="100" />
+              <input type="number" id="scalePercent" value="100" min="10" max="300" step="1" />
+            </div>
+            <div class="btn-row" style="margin-top:4px;">
+              <button type="button" class="btn btn-small btn-secondary scale-preset" data-scale="50">50%</button>
+              <button type="button" class="btn btn-small btn-secondary scale-preset" data-scale="75">75%</button>
+              <button type="button" class="btn btn-small btn-secondary scale-preset" data-scale="100">Fit A4</button>
+              <button type="button" class="btn btn-small btn-secondary scale-preset" data-scale="125">125%</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>Or set selected cutout height (mm)</label>
+            <div class="slider-num-row">
+              <input type="number" id="targetCutoutHeightMm" placeholder="e.g. 80" min="10" max="280" step="1" />
+              <button type="button" id="btnApplyTargetHeight" class="btn btn-small btn-secondary" disabled>Apply</button>
+            </div>
+            <small id="scaleWarning" class="hint-sm">Scales both the A4 PDF and 3D prints identically; thickness, glue margin &amp; eyelet hole stay exact mm.</small>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Contour Detection</h3>
+          <div class="field">
+            <label>White Background Threshold <span id="valWhiteThreshold">215</span></label>
+            <input type="range" id="whiteThreshold" min="150" max="250" step="1" value="215" />
+            <small>Lower to ignore faint watermarks; raise to pick up lighter outlines.</small>
+          </div>
+          <div class="field">
+            <label class="check-row" style="margin-bottom:4px;">
+              <input type="checkbox" id="chkAutoBridge" checked />
+              Auto-detect dotted-line dash gap
+            </label>
+            <label>Manual Dash Bridge Gap (mm) <span id="valBridgeGap">0.7</span></label>
+            <input type="range" id="bridgeGapMm" min="0.3" max="12.0" step="0.1" value="0.7" />
+            <small>Uncheck Auto to override manually (larger values bridge wider dash gaps on single zoomed-in cutouts).</small>
+          </div>
+          <div class="field">
+            <label>A4 Page Margin (mm) <span id="valPageMargin">10.0</span></label>
+            <input type="range" id="pageMarginMm" min="4" max="25" step="0.5" value="10" />
+            <small>Brother laser safe printable margin (usually 6–10 mm).</small>
+          </div>
+          <div class="field">
+            <label>Contour Smoothing <span id="valSmooth">2</span></label>
+            <input type="range" id="smoothIterations" min="0" max="4" step="1" value="2" />
+          </div>
+          <button id="btnRedetect" class="btn btn-secondary full-width" disabled>Re-detect Cutouts</button>
+        </div>
+
+        <div class="card">
+          <h3>2D PDF Options</h3>
+          <label class="check-row">
+            <input type="checkbox" id="chkPdfRuler" checked />
+            Include 100 mm verification ruler in margin
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="chkPdfOutlines" />
+            Overlay faint magenta cut guide lines
+          </label>
+          <p class="note">
+            Print the exported PDF at <strong>100% / Actual Size</strong> in Adobe Acrobat, Chrome, or Edge (disable "Fit to page").
+          </p>
+        </div>
+      </div>
+
+      <!-- TAB 2: 3D & EYELETS -->
+      <div id="tab-3d" class="tab-panel">
+        <div class="card">
+          <h3>3D Backing Geometry</h3>
+          <div class="field">
+            <label>3D Thickness (mm) <span id="valThickness">0.4</span></label>
+            <div class="slider-num-row">
+              <input type="range" id="thicknessSlider" min="0.2" max="15.0" step="0.1" value="0.4" />
+              <input type="number" id="thicknessMm" value="0.4" min="0.2" max="30" step="0.1" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Glue Margin (mm)</label>
+              <input type="number" id="glueMarginMm" value="0.3" min="-2.0" max="3.0" step="0.1" />
+            </div>
+            <div class="field">
+              <label>Top Bevel (mm)</label>
+              <input type="number" id="bevelMm" value="0.0" min="0" max="2.0" step="0.1" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Part Spacing (mm)</label>
+            <input type="number" id="partSpacingMm" value="4.0" min="1" max="20" step="0.5" />
+          </div>
+          <div class="field">
+            <label>Bambu Build Plate</label>
+            <select id="platePreset">
+              <option value="325x320" selected>Bambu H2D / X2D (325 × 320 mm)</option>
+              <option value="256x256">Bambu X1 / P1 / A1 (256 × 256 mm)</option>
+              <option value="180x180">Bambu A1 Mini (180 × 180 mm)</option>
+            </select>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" id="chkAutoPack" checked />
+            Auto-pack cutouts compactly on build plate
+          </label>
+        </div>
+
+        <div class="card">
+          <h3>Phase 2: Hanging Eyelets</h3>
+          <div class="grid-2">
+            <div class="field">
+              <label>Hole Ø (mm)</label>
+              <input type="number" id="globalHoleMm" value="3.2" min="1.2" max="10" step="0.2" />
+            </div>
+            <div class="field">
+              <label>Ring Wall (mm)</label>
+              <input type="number" id="globalWallMm" value="2.0" min="1.0" max="6" step="0.2" />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="btnAllEyeletsOn" class="btn btn-small btn-primary" disabled>Enable All</button>
+            <button id="btnAllEyeletsOff" class="btn btn-small btn-secondary" disabled>Disable All</button>
+            <button id="btnResnapAllEyelets" class="btn btn-small btn-secondary" disabled title="Re-place all eyelets cleanly outside the top edge at the current scale">Auto-Top All</button>
+          </div>
+          <small class="hint-sm">Drag any blue eyelet directly on the canvas, or select a cutout below to fine-tune or click-to-place.</small>
+        </div>
+
+        <div id="selectedEyeletCard" class="card hidden">
+          <h3>Move Eyelet: <span id="selCutoutName" style="color:var(--cyan)">—</span></h3>
+          <div class="btn-row">
+            <button id="btnPlaceEyeletMode" class="btn btn-small btn-secondary" title="Click anywhere on the canvas to place this cutout's eyelet">🎯 Click to Place</button>
+            <button id="btnResetSelectedEyelet" class="btn btn-small btn-secondary" title="Snap outside top edge at current scale">⬆ Snap Top</button>
+          </div>
+          <div class="nudge-layout">
+            <div class="nudge-pad">
+              <div></div>
+              <button type="button" class="btn btn-small btn-secondary nudge-btn" data-dx="0" data-dy="-1" title="Move up 1 mm">▲</button>
+              <div></div>
+              <button type="button" class="btn btn-small btn-secondary nudge-btn" data-dx="-1" data-dy="0" title="Move left 1 mm">◀</button>
+              <button type="button" class="btn btn-small btn-secondary nudge-btn" data-dx="0" data-dy="1" title="Move down 1 mm">▼</button>
+              <button type="button" class="btn btn-small btn-secondary nudge-btn" data-dx="1" data-dy="0" title="Move right 1 mm">▶</button>
+            </div>
+            <div class="nudge-inputs">
+              <div class="field">
+                <label>X (mm on A4)</label>
+                <input type="number" id="selEyeletX" step="0.5" />
+              </div>
+              <div class="field">
+                <label>Y (mm on A4)</label>
+                <input type="number" id="selEyeletY" step="0.5" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Detected Cutouts (<span id="cutoutCount">0</span>)</h3>
+          <div id="cutoutList" class="cutout-list">
+            <div class="empty-msg">Upload an image to see cutouts.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: CALIBRATION -->
+      <div id="tab-calibration" class="tab-panel">
+        <div class="card">
+          <h3>Step 1: Print Calibration Kit</h3>
+          <p class="note">
+            Laser printers can shrink/stretch by 0.2%–1%. Print the <strong>150 × 150 mm</strong> calibration sheet on your Brother A4 laser at 100%, and optionally print the matching 3D frame on your Bambu printer.
+          </p>
+          <div class="btn-col">
+            <a href="/api/calibration/pdf?size=150" class="btn btn-secondary full-width" download>📄 Download 2D Calibration Sheet (A4 PDF)</a>
+            <a href="/api/calibration/3mf?size=150&thickness=2.0" class="btn btn-secondary full-width" download>🧊 Download 3D Calibration Gauge (3MF)</a>
+            <a href="/api/calibration/stl?size=150&thickness=2.0" class="btn btn-secondary full-width" download>📐 Download 3D Calibration Gauge (STL)</a>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Step 2: Enter Measurements</h3>
+          <div class="grid-2">
+            <div class="field">
+              <label>2D Paper X (mm)</label>
+              <input type="number" id="cal2dX" value="150.0" step="0.05" min="130" max="170" />
+            </div>
+            <div class="field">
+              <label>2D Paper Y (mm)</label>
+              <input type="number" id="cal2dY" value="150.0" step="0.05" min="130" max="170" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>3D Print X (mm)</label>
+              <input type="number" id="cal3dX" value="150.0" step="0.05" min="130" max="170" />
+            </div>
+            <div class="field">
+              <label>3D Print Y (mm)</label>
+              <input type="number" id="cal3dY" value="150.0" step="0.05" min="130" max="170" />
+            </div>
+          </div>
+          <div id="calReadout" class="cal-readout">
+            PDF Compensation: <strong>X = 100.00%</strong>, <strong>Y = 100.00%</strong>
+          </div>
+          <div class="btn-row">
+            <button id="btnSaveCal" class="btn btn-primary">Save Calibration</button>
+            <button id="btnResetCal" class="btn btn-secondary">Reset 1:1</button>
+          </div>
+          <small class="hint-sm" id="calSavedMsg"></small>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
