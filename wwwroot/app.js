@@ -72,7 +72,7 @@ bindSlider("bridgeGapMm", "valBridgeGap");
 bindSlider("pageMarginMm", "valPageMargin");
 bindSlider("smoothIterations", "valSmooth");
 
-// Sync thickness slider and numeric input (default 2.0 mm)
+// Sync thickness slider and numeric input (default 0.6 mm)
 const thicknessSlider = document.getElementById("thicknessSlider");
 const thicknessMm = document.getElementById("thicknessMm");
 const valThickness = document.getElementById("valThickness");
@@ -849,7 +849,7 @@ function buildExport3DRequest() {
   return {
     sessionId: state.sessionId,
     scalePercent: state.scalePercent,
-    thicknessMm: parseFloat(document.getElementById("thicknessMm").value) || 0.4,
+    thicknessMm: parseFloat(document.getElementById("thicknessMm").value) || 0.6,
     glueMarginMm: parseFloat(document.getElementById("glueMarginMm").value) || 0,
     bevelMm: parseFloat(document.getElementById("bevelMm").value) || 0,
     plateWidthMm: pw,

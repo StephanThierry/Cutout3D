@@ -81,7 +81,7 @@ public class Export3DRequest
 {
     public string SessionId { get; set; } = "";
     public double ScalePercent { get; set; } = 100.0;
-    public double ThicknessMm { get; set; } = 0.4;
+    public double ThicknessMm { get; set; } = 0.6;
     public double GlueMarginMm { get; set; } = 0.3;
     public double BevelMm { get; set; } = 0.0;
     public double PlateWidthMm { get; set; } = 256.0;
